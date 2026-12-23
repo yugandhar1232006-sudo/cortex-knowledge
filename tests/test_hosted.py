@@ -39,3 +39,24 @@ def test_clerk_claim_scope(monkeypatch):
     monkeypatch.setattr(web.jwt,"PyJWKClient",lambda *a,**k:keyclient)
     monkeypatch.setattr(web.jwt,"decode",lambda *a,**k:{"azp":"https://wrong.invalid","sub":"user_x","sid":"sess_x"})
     assert TestClient(web.app).get("/api/profile",headers={"Authorization":"Bearer fixture"}).status_code==401
+def test_public_demo_isolated(monkeypatch):
+    monkeypatch.delenv("CORTEX_CLERK_PUBLISHABLE_KEY",raising=False)
+    monkeypatch.delenv("CORTEX_FIREBASE_PROJECT",raising=False)
+    monkeypatch.setenv("CORTEX_WEB_ORIGIN",ORIGIN)
+    monkeypatch.setenv("CORTEX_PUBLIC_DEMO","1")
+    web.times.clear()
+    c=TestClient(web.app);headers={"Origin":ORIGIN}
+    assert c.get("/api/config").json()["provider"]=="public-demo"
+    data={"name":"fictional.txt","data":base64.b64encode(b"Training due January 12.").decode()}
+    assert c.post("/demo/extract",json=data).status_code==403
+    r=c.post("/demo/extract",json=data,headers=headers)
+    assert r.status_code==200
+    p=r.json()
+    r=c.post("/demo/workflow",json={"passages":p,"mode":"qa","question":"training"},headers=headers)
+    assert r.status_code==200 and "January 12" in r.json()["answer"]
+    r=c.post("/demo/readiness",json={"customer":"Atlas","requirements":"Training","policy":"Training required.","intake":""},headers=headers)
+    assert r.status_code==200 and r.json()["status"]=="UNVERIFIED"
+    assert c.get("/api/profile").status_code==503
+    assert c.post("/api/extract",json=data,headers=headers).status_code==503
+    monkeypatch.setenv("CORTEX_PUBLIC_DEMO","0")
+    assert c.post("/demo/extract",json=data,headers=headers).status_code==404
