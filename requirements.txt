@@ -1,0 +1,7 @@
+streamlit
+pypdf
+openai
+fastapi
+uvicorn
+pytest
+httpx
