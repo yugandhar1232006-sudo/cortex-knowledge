@@ -1,0 +1,14 @@
+[server]
+address="127.0.0.1"
+port=8512
+enableCORS=true
+enableXsrfProtection=true
+maxUploadSize=10
+[browser]
+gatherUsageStats=false
+[theme]
+primaryColor="#256450"
+backgroundColor="#f7f8f5"
+secondaryBackgroundColor="#e8eee9"
+textColor="#212e2b"
+font="sans serif"
