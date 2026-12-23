@@ -7,6 +7,7 @@ let token=async()=>clerk?.session?await clerk.session.getToken():null;
 async function api(path,body=null){
  const headers={};if(body!==null)headers["Content-Type"]="application/json";
  const t=await token();if(t)headers.Authorization="Bearer "+t;
+ if(cfg?.provider==="public-demo"&&["/api/extract","/api/workflow","/api/readiness"].includes(path))path=path.replace("/api/","/demo/");
  const r=await fetch(path,{method:body===null?"GET":"POST",headers,body:body===null?undefined:JSON.stringify(body),credentials:"same-origin",cache:"no-store"});
  let d;try{d=await r.json()}catch{throw Error("Server could not process this request.")}
  if(!r.ok)throw Error(typeof d.detail==="string"?d.detail:"Request refused.");return d;
@@ -16,6 +17,12 @@ function signedOut(){profile=null;passages=[];history=[];readiness=null;lastOutp
 async function initialize(){
  try{
   cfg=await api("/api/config");
+  if(cfg.provider==="public-demo"){
+   $("login").hidden=true;$("workspace").hidden=false;$("profile").hidden=true;
+   $("demo-heading").hidden=false;
+   document.querySelector("footer span").textContent="Public review · session-only";
+   return;
+  }
   if(!cfg.provider){text("auth-state","Dedicated authentication setup is pending. Sign in is blocked until configured.");return;}
   if(cfg.provider==="clerk"){
    $("login-form").hidden=true;document.querySelector(".actions").hidden=true;document.querySelector(".divider").hidden=true;$("google").hidden=true;$("github").hidden=true;
