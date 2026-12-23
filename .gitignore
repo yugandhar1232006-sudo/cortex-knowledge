@@ -1,0 +1,8 @@
+.venv/
+.env
+__pycache__/
+.pytest_cache/
+.streamlit/secrets.toml
+.vercel/
+.env.*
+!.env.example
