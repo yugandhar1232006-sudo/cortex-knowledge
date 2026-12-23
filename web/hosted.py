@@ -100,9 +100,11 @@ def css():return FileResponse(BASE/"style.css",media_type="text/css")
 @app.get("/client.js")
 def js():return FileResponse(BASE/"client.js",media_type="application/javascript")
 @app.get("/api/config")
-def cfg():return config() or {"configured":False}
+def cfg():
+    if os.getenv("CORTEX_PUBLIC_DEMO")=="1":return {"provider":"public-demo","configured":False}
+    return config() or {"configured":False}
 @app.get("/health")
-def health():return {"ok":True,"auth_configured":bool(config())}
+def health():return {"ok":True,"auth_configured":bool(config()),"public_demo":os.getenv("CORTEX_PUBLIC_DEMO")=="1"}
 class Login(BaseModel): token:str=Field(min_length=1,max_length=7000)
 @app.post("/api/session")
 def session(data:Login,request:Request,response:Response):
@@ -122,6 +124,8 @@ class FileInput(BaseModel):
 @app.post("/api/extract")
 def uploaded(data:FileInput,request:Request):
     origin(request);user(request)
+    return process_upload(data)
+def process_upload(data):
     try:
         raw=base64.b64decode(data.data,validate=True)
         if len(raw)>2_500_000:raise ValueError("Hosted file limit is 2.5 MB.")
@@ -137,6 +141,8 @@ class Workflow(BaseModel):
 @app.post("/api/workflow")
 def workflow(data:Workflow,request:Request):
     origin(request);user(request)
+    return process_workflow(data)
+def process_workflow(data):
     try:
         if any(len(q)>1800 for q in data.previous_questions):raise ValueError("Previous question too long.")
         return run([Passage(**p.model_dump()) for p in data.passages],data.mode,data.question,[(q,"") for q in data.previous_questions])
@@ -149,8 +155,33 @@ class Readiness(BaseModel):
 @app.post("/api/readiness")
 def readiness(data:Readiness,request:Request):
     origin(request);user(request)
+    return process_readiness(data)
+def process_readiness(data):
     try:
         p=([*extract("Policy.txt",data.policy.encode())] if data.policy.strip() else [])+[Passage(**x.model_dump()) for x in data.policy_passages]
         f=([*extract("Intake.txt",data.intake.encode())] if data.intake.strip() else [])+[Passage(**x.model_dump()) for x in data.intake_passages]
         return assess(data.customer,data.requirements,p,f)
     except ValueError as e:raise HTTPException(400,str(e))
+
+def demo_guard(request):
+    if os.getenv("CORTEX_PUBLIC_DEMO")!="1":
+        raise HTTPException(404,"Public demo is disabled.")
+    allowed=os.getenv("CORTEX_WEB_ORIGIN","")
+    if not allowed.startswith("https://") or request.headers.get("origin")!=allowed:
+        raise HTTPException(403,"Request origin refused.")
+    limit("public-demo:"+str(request.client.host if request.client else "unknown"),25)
+
+@app.post("/demo/extract")
+def demo_extract(data:FileInput,request:Request):
+    demo_guard(request)
+    return process_upload(data)
+
+@app.post("/demo/workflow")
+def demo_workflow(data:Workflow,request:Request):
+    demo_guard(request)
+    return process_workflow(data)
+
+@app.post("/demo/readiness")
+def demo_readiness(data:Readiness,request:Request):
+    demo_guard(request)
+    return process_readiness(data)
