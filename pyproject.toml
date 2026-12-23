@@ -1,0 +1,7 @@
+[project]
+name = "cortex-knowledge-delivery"
+version = "0.1.0"
+requires-python = ">=3.12,<3.15"
+dependencies = ["fastapi>=0.115","pypdf>=5","httpx>=0.28","PyJWT[crypto]>=2.10"]
+[tool.vercel]
+entrypoint = "web/hosted.py"
